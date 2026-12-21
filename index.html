@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#081224" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Merry Christmas ❤️ — Nơi Tình Yêu Bắt Đầu</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <main id="app" class="app">
+    <!-- Persistent ambient background & falling snow -->
+    <canvas id="sky-canvas" aria-hidden="true"></canvas>
+
+    <!-- Foreground interactive particle tree, butterflies, lanterns, fireworks & floating hearts -->
+    <canvas id="scene-canvas" aria-hidden="true"></canvas>
+
+    <!-- Ambient aurora glows (aurora-3 intensifies during chorus) -->
+    <div class="aurora aurora-1" aria-hidden="true"></div>
+    <div class="aurora aurora-2" aria-hidden="true"></div>
+    <div class="aurora aurora-3" aria-hidden="true"></div>
+
+    <!-- Top Live Lyric Pill (synced with Bùi Anh Tuấn MP3) -->
+    <div id="lyric-bar" class="lyric-bar" aria-live="polite" aria-label="Lời bài hát">
+      <span class="lyric-note" aria-hidden="true">♪</span>
+      <span id="lyric-text" class="lyric-text"></span>
+      <button type="button" id="lyric-toggle" class="lyric-toggle" aria-label="Ẩn hoặc hiện lời bài hát" title="Ẩn/hiện lyric">×</button>
+    </div>
+    <button type="button" id="lyric-restore" class="lyric-restore" aria-label="Hiện lại lời bài hát" title="Hiện lời bài hát">♪</button>
+
+    <!-- CHAPTER 1: PIN Lock Screen -->
+    <section id="scene-lock" class="scene active" aria-label="Chương 1: Màn hình nhập mật khẩu">
+      <div class="lock-card" id="lock-card">
+        <div class="lock-ornament" aria-hidden="true">
+          <span class="ornament-dot"></span>
+          <span class="ornament-star">✦</span>
+          <span class="ornament-dot"></span>
+        </div>
+        <h1 class="lock-title" id="lock-title">Nhập pass nha</h1>
+        <div class="pin-dots" id="pin-dots" aria-live="polite" aria-label="Trạng thái mã PIN">
+          <span class="pin-dot" data-index="0"></span>
+          <span class="pin-dot" data-index="1"></span>
+          <span class="pin-dot" data-index="2"></span>
+          <span class="pin-dot" data-index="3"></span>
+        </div>
+        <p class="pin-status" id="pin-status" aria-live="assertive"></p>
+        <div class="keypad" role="group" aria-label="Bàn phím số">
+          <button type="button" class="key-btn" data-key="1">1</button>
+          <button type="button" class="key-btn" data-key="2">2</button>
+          <button type="button" class="key-btn" data-key="3">3</button>
+          <button type="button" class="key-btn" data-key="4">4</button>
+          <button type="button" class="key-btn" data-key="5">5</button>
+          <button type="button" class="key-btn" data-key="6">6</button>
+          <button type="button" class="key-btn" data-key="7">7</button>
+          <button type="button" class="key-btn" data-key="8">8</button>
+          <button type="button" class="key-btn" data-key="9">9</button>
+          <span class="key-spacer" aria-hidden="true"></span>
+          <button type="button" class="key-btn" data-key="0">0</button>
+          <button type="button" class="key-btn key-delete" data-key="delete" aria-label="Xóa số">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+        <button type="button" id="pin-hint-btn" class="pin-hint-btn" aria-expanded="false">Gợi ý nhỏ ✨</button>
+        <p id="pin-hint-text" class="pin-hint-text" hidden></p>
+      </div>
+    </section>
+
+    <!-- CHAPTER 2: Cinematic Intro -->
+    <section id="scene-intro" class="scene" aria-label="Chương 2: Mở màn Giáng sinh">
+      <button type="button" id="btn-skip-intro" class="skip-intro-btn">Bỏ qua ❯</button>
+      <div class="intro-stage">
+        <div class="intro-star-crest" aria-hidden="true">✦</div>
+        <p id="intro-line" class="intro-line"></p>
+        <div class="intro-dots" id="intro-dots" aria-hidden="true">
+          <span class="intro-dot active"></span>
+          <span class="intro-dot"></span>
+          <span class="intro-dot"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHAPTER 3: Interactive 3D Particle Christmas Tree & 3 Secret Gifts -->
+    <section id="scene-tree" class="scene" aria-label="Chương 3: Cây thông Noel 3D">
+      <p class="tree-hint-top" id="tree-hint-top">Vuốt ngang xoay cây 3D · Chạm hộp quà bên dưới ✨</p>
+      <button type="button" id="tree-hitarea" class="tree-hitarea" aria-label="Vuốt để xoay hoặc chạm vào cây thông để mở phong thư"></button>
+
+      <!-- 3 interactive glowing gift boxes -->
+      <div class="gift-tray" id="gift-tray" role="group" aria-label="Ba hộp quà bí mật">
+        <button type="button" class="gift-btn" data-gift="0" aria-label="Mở hộp quà 1">
+          <span class="gift-emoji" aria-hidden="true">🎁</span>
+          <span class="gift-label">Quà #1</span>
+          <span class="gift-check" aria-hidden="true">✓</span>
+        </button>
+        <button type="button" class="gift-btn" data-gift="1" aria-label="Mở hộp quà 2">
+          <span class="gift-emoji" aria-hidden="true">✨</span>
+          <span class="gift-label">Quà #2</span>
+          <span class="gift-check" aria-hidden="true">✓</span>
+        </button>
+        <button type="button" class="gift-btn" data-gift="2" aria-label="Mở hộp quà 3">
+          <span class="gift-emoji" aria-hidden="true">💝</span>
+          <span class="gift-label">Quà #3</span>
+          <span class="gift-check" aria-hidden="true">✓</span>
+        </button>
+      </div>
+
+      <div class="tree-prompt-wrap">
+        <button type="button" id="tree-prompt-btn" class="tree-prompt">
+          <span>Chạm vào cây thông nhé 🎄</span>
+        </button>
+      </div>
+
+      <!-- Secret Gift Popup Modal -->
+      <div id="gift-popup" class="gift-popup" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="gift-popup-title">
+        <div class="gift-popup-backdrop" id="gift-popup-backdrop"></div>
+        <div class="gift-popup-card">
+          <div id="gift-popup-icon" class="gift-popup-icon" aria-hidden="true">🎁</div>
+          <h3 id="gift-popup-title" class="gift-popup-title"></h3>
+          <p id="gift-popup-body" class="gift-popup-body"></p>
+          <button type="button" id="gift-popup-close" class="gift-popup-close">Nhận lời nhắn 💕</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHAPTER 4: 3D Wax-Seal Envelope & 3-Page Love Letter -->
+    <section id="scene-letter" class="scene" aria-label="Chương 4: Phong thư và thiệp lời chúc">
+      <div class="letter-backdrop" id="letter-backdrop"></div>
+
+      <!-- Stage A: 3D Wax-Seal Envelope -->
+      <div class="envelope-stage" id="envelope-stage">
+        <div class="envelope-wrap" id="envelope-wrap">
+          <div class="envelope-back"></div>
+          <div class="envelope-sheet">
+            <span class="sheet-line"></span>
+            <span class="sheet-line short"></span>
+            <span class="sheet-heart">♥</span>
+          </div>
+          <div class="envelope-front"></div>
+          <div class="envelope-flap" id="envelope-flap"></div>
+          <button type="button" id="wax-seal-btn" class="wax-seal-btn" aria-label="Chạm vào dấu sáp để mở phong thư">
+            <span class="seal-heart" aria-hidden="true">♥</span>
+            <span class="seal-date">05·10</span>
+          </button>
+        </div>
+        <p class="envelope-prompt" id="envelope-prompt">Chạm vào dấu sáp để mở thư 💌</p>
+      </div>
+
+      <!-- Stage B: 3-Page Interactive Letter Card -->
+      <article class="letter-card" id="letter-card" role="dialog" aria-modal="true" aria-labelledby="letter-title" aria-hidden="true">
+        <div class="letter-sparkle letter-sparkle-tl" aria-hidden="true">✦</div>
+        <div class="letter-sparkle letter-sparkle-tr" aria-hidden="true">✧</div>
+        <div class="letter-page-badge" id="letter-page-badge">1 / 3</div>
+        <h2 class="letter-title" id="letter-title">Gửi Em Yêu Của Anh</h2>
+        <div class="letter-content" id="letter-content">
+          <p class="letter-body" id="letter-body"></p>
+          <ul class="letter-list" id="letter-list" hidden></ul>
+          <p class="letter-signature" id="letter-signature" hidden></p>
+        </div>
+        <p class="letter-tap-hint" id="letter-tap-hint">Chạm vào thiệp để hiện hết lời chúc</p>
+        <div class="letter-dots" id="letter-dots" aria-hidden="true">
+          <span class="letter-dot active"></span>
+          <span class="letter-dot"></span>
+          <span class="letter-dot"></span>
+        </div>
+        <div class="letter-nav">
+          <button type="button" class="btn-page-prev" id="btn-prev-page" aria-label="Trang trước" hidden>←</button>
+          <button type="button" class="btn-close-letter" id="btn-next-page">Tiếp theo →</button>
+        </div>
+      </article>
+    </section>
+
+    <!-- CHAPTER 5: Wish Sky Lantern -->
+    <section id="scene-lantern" class="scene" aria-label="Chương 5: Thả đèn trời ước nguyện">
+      <div class="lantern-stage" id="lantern-stage">
+        <div class="lantern-visual" id="wish-lantern-visual" aria-hidden="true">
+          <div class="lantern-halo"></div>
+          <svg class="lantern-svg" viewBox="0 0 120 156">
+            <defs>
+              <radialGradient id="lanternFlame" cx="50%" cy="68%" r="55%">
+                <stop offset="0%" stop-color="#fffbeb" />
+                <stop offset="38%" stop-color="#fde047" />
+                <stop offset="76%" stop-color="#fb923c" />
+                <stop offset="100%" stop-color="#dc2626" stop-opacity="0.92" />
+              </radialGradient>
+              <linearGradient id="lanternRim" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#92400e" />
+                <stop offset="50%" stop-color="#f59e0b" />
+                <stop offset="100%" stop-color="#92400e" />
+              </linearGradient>
+            </defs>
+            <path d="M24,22 Q60,2 96,22 L106,68 Q108,108 82,128 L38,128 Q12,108 14,68 Z" fill="url(#lanternFlame)" stroke="rgba(255,251,235,0.55)" stroke-width="1.5" />
+            <ellipse cx="60" cy="21" rx="35" ry="6" fill="none" stroke="rgba(254,243,199,0.55)" stroke-width="1.2" />
+            <rect x="37" y="126" width="46" height="6" rx="3" fill="url(#lanternRim)" />
+            <line x1="60" y1="132" x2="60" y2="148" stroke="#fde68a" stroke-width="2" />
+            <circle cx="60" cy="149" r="3" fill="#fde047" />
+          </svg>
+          <p class="lantern-wish-preview" id="lantern-wish-preview">Mãi bên nhau thật hạnh phúc 💕</p>
+        </div>
+
+        <div class="lantern-card" id="lantern-card">
+          <h2 class="lantern-title">Gửi một điều ước Giáng Sinh 🏮</h2>
+          <p class="lantern-sub">Viết điều ước của em để cùng thả lên bầu trời đêm nhé</p>
+          <input
+            type="text"
+            id="wish-input"
+            class="wish-input"
+            maxlength="70"
+            placeholder="Viết điều ước của em ở đây..."
+            aria-label="Điều ước Giáng sinh"
+          />
+          <div class="wish-chips" id="wish-chips" role="group" aria-label="Gợi ý điều ước nhanh"></div>
+          <button type="button" id="btn-release-lantern" class="btn-release-lantern">Thả đèn lên trời ✨</button>
+          <button type="button" id="btn-skip-lantern" class="btn-skip-lantern">Đi tới món quà cuối →</button>
+        </div>
+        <p id="lantern-release-msg" class="lantern-release-msg" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <!-- CHAPTER 6: Grand Finale Animated Heart Mosaic + Hold-to-Hug + Fireworks -->
+    <section id="scene-heart" class="scene" aria-label="Chương 6: Trái tim Giáng sinh">
+      <div class="tile-toast" id="tile-toast" aria-live="polite"></div>
+
+      <div class="heart-stage" id="heart-stage">
+        <div class="heart-glow-halo" aria-hidden="true"></div>
+        <div class="hug-shockwave" id="hug-shockwave" aria-hidden="true"></div>
+        <div class="heart-grid" id="heart-grid" aria-label="Trái tim ghép từ những mảnh nhỏ lấp lánh"></div>
+        <p class="heart-caption" id="heart-caption">Merry Christmas ✨</p>
+        <p class="countdown-badge" id="countdown-badge"></p>
+        <p class="hug-hint" id="hug-hint">Nhấn giữ tâm 01 · 05 để nhận cái ôm 🤍</p>
+      </div>
+
+      <div class="hug-banner" id="hug-banner" aria-live="polite">
+        <span>Gửi em một cái ôm thật chặt giữa mùa đông này 🤍</span>
+      </div>
+    </section>
+
+    <!-- Optional Photo Lightbox (activates when real photos are configured) -->
+    <div id="photo-lightbox" class="lightbox" aria-hidden="true" role="dialog" aria-label="Xem ảnh phóng to">
+      <button type="button" id="lightbox-close" class="lightbox-close" aria-label="Đóng ảnh">×</button>
+      <img id="lightbox-img" src="" alt="Kỷ niệm của chúng ta" />
+    </div>
+
+    <!-- Persistent Luminous Snow Hill at bottom -->
+    <div class="snow-ground" aria-hidden="true">
+      <svg class="snow-svg" viewBox="0 0 430 140" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="snowGradBack" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#dbeafe" stop-opacity="0.7" />
+            <stop offset="100%" stop-color="#bfdbfe" stop-opacity="0.45" />
+          </linearGradient>
+          <linearGradient id="snowGradFront" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#f8fbff" />
+            <stop offset="55%" stop-color="#eef5ff" />
+            <stop offset="100%" stop-color="#d7e6f9" />
+          </linearGradient>
+        </defs>
+        <path d="M0,48 C65,18 145,56 228,36 C305,18 375,46 430,28 L430,140 L0,140 Z" fill="url(#snowGradBack)" />
+        <path d="M0,56 C78,24 150,74 240,48 C318,26 376,58 430,38 L430,140 L0,140 Z" fill="url(#snowGradFront)" />
+      </svg>
+    </div>
+
+    <!-- Persistent bottom-left Music Pill -->
+    <button type="button" id="music-btn" class="music-btn" aria-pressed="false" aria-label="Phát hoặc tạm dừng nhạc nền">
+      <span class="music-icon" aria-hidden="true">
+        <span class="eq-bar"></span>
+        <span class="eq-bar"></span>
+        <span class="eq-bar"></span>
+      </span>
+      <span class="music-label" id="music-label">Play Music</span>
+    </button>
+
+    <!-- Bottom-right Mini Dock in Chapter 6 -->
+    <div class="scene-actions" id="scene-actions" aria-hidden="true">
+      <button type="button" id="btn-firework" class="mini-action-btn" title="Bắn pháo hoa trái tim" aria-label="Bắn pháo hoa trái tim">🎆</button>
+      <button type="button" id="btn-reopen-lantern" class="mini-action-btn" title="Thả đèn ước nguyện" aria-label="Thả đèn ước nguyện">🏮</button>
+      <button type="button" id="btn-reopen-letter" class="mini-action-btn" title="Mở lại phong thư" aria-label="Mở lại phong thư">💌</button>
+      <button type="button" id="btn-revisit-tree" class="mini-action-btn" title="Xem lại cây thông" aria-label="Xem lại cây thông">🎄</button>
+    </div>
+
+    <!-- Audio element: Nơi Tình Yêu Bắt Đầu - Bùi Anh Tuấn -->
+    <audio id="bg-audio" loop preload="auto" src="./audio/noi-tinh-yeu-bat-dau.mp3"></audio>
+  </main>
+
+  <script defer src="./app.js"></script>
+</body>
+</html>
