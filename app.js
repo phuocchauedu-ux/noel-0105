@@ -134,6 +134,13 @@ const CONFIG = {
     { time: 125.0, text: "Merry Christmas — Nơi tình yêu bắt đầu ✨", chorus: false },
   ],
 
+  // Nội dung bí mật dưới Thẻ Cào Nhũ Vàng (Chương 6 - nút 🎫)
+  scratchPrize: {
+    badge: "05/10 — 01/05",
+    title: "1 buổi hẹn hò Noel siêu ấm + 1 điều ước bất kỳ em chọn",
+    sub: "Hiệu lực: Mãi mãi ♾️ · Dành riêng cho em",
+  },
+
   // Ảnh ở giữa trái tim (tùy chọn): để "" sẽ hiện trái tim pha lê phát sáng
   centerPhoto: "",
 
@@ -178,6 +185,8 @@ const CONFIG = {
   const btnSkipIntro = document.getElementById("btn-skip-intro");
 
   // Tree & Gifts
+  const sceneTree = document.getElementById("scene-tree");
+  const btnLightTree = document.getElementById("btn-light-tree");
   const treeHitarea = document.getElementById("tree-hitarea");
   const treePromptBtn = document.getElementById("tree-prompt-btn");
   const giftButtons = Array.from(document.querySelectorAll(".gift-btn"));
@@ -226,10 +235,25 @@ const CONFIG = {
 
   // Mini Dock
   const sceneActions = document.getElementById("scene-actions");
+  const btnScratchCard = document.getElementById("btn-scratch-card");
+  const btnOpenScratchFromHug = document.getElementById("btn-open-scratch-from-hug");
   const btnFirework = document.getElementById("btn-firework");
   const btnReopenLantern = document.getElementById("btn-reopen-lantern");
   const btnReopenLetter = document.getElementById("btn-reopen-letter");
   const btnRevisitTree = document.getElementById("btn-revisit-tree");
+
+  // Golden Scratch Card Modal
+  const scratchModal = document.getElementById("scratch-modal");
+  const scratchBackdrop = document.getElementById("scratch-backdrop");
+  const btnCloseScratch = document.getElementById("btn-close-scratch");
+  const scratchBox = document.getElementById("scratch-box");
+  const scratchCanvas = document.getElementById("scratch-canvas");
+  const scratchCtx = scratchCanvas.getContext("2d", { willReadFrequently: true });
+  const prizeBadgeEl = document.getElementById("prize-badge");
+  const prizeTitleEl = document.getElementById("prize-title");
+  const prizeSubEl = document.getElementById("prize-sub");
+  const scratchStatusEl = document.getElementById("scratch-status");
+  const btnClaimPrize = document.getElementById("btn-claim-prize");
 
   // Music
   const musicBtn = document.getElementById("music-btn");
@@ -251,8 +275,12 @@ const CONFIG = {
   lockTitle.textContent = CONFIG.lockTitle;
   pinHintText.textContent = CONFIG.pinHint;
   heartCaption.textContent = CONFIG.heartCaption;
+  prizeBadgeEl.textContent = CONFIG.scratchPrize.badge;
+  prizeTitleEl.textContent = CONFIG.scratchPrize.title;
+  prizeSubEl.textContent = CONFIG.scratchPrize.sub;
   const sealDateEl = document.querySelector(".seal-date");
   if (sealDateEl) sealDateEl.textContent = CONFIG.sealLabel;
+  bgAudio.crossOrigin = "anonymous";
   bgAudio.src = CONFIG.musicSrc;
 
   let currentScene = "lock";
@@ -264,6 +292,10 @@ const CONFIG = {
   let activeLyricIdx = -1;
   let isChorus = false;
   let snowBoost = 1;
+  let audioEnergy = 0;
+  let treeLit = false;
+  let treeLightSweep = 0;
+  let treeLightDone = false;
 
   /* =====================================================================
    * QUẢN LÝ CHUYỂN CẢNH
@@ -279,15 +311,17 @@ const CONFIG = {
     });
 
     const showDock = name === "heart";
+    appEl.classList.toggle("has-dock", showDock);
     sceneActions.classList.toggle("visible", showDock);
     sceneActions.setAttribute("aria-hidden", String(!showDock));
 
     if (name === "intro") {
       startIntroSequence();
     } else if (name === "tree") {
-      treeProgress = 0.08;
+      treeProgress = 0.25;
       treeBursting = false;
-      treeSpinVel = 0.024;
+      treeSpinVel = treeLit ? 0.02 : 0;
+      sceneTree.classList.toggle("tree-unlit", !treeLit);
     } else if (name === "letter") {
       resetEnvelopeAndLetter();
     } else if (name === "lantern") {
@@ -316,9 +350,49 @@ const CONFIG = {
     mp3Broken: false,
     audioCtx: null,
     sfxCtx: null,
+    analyser: null,
+    freqData: null,
+    sourceAttached: false,
     synthTimer: null,
     step: 0,
   };
+
+  function setupAudioAnalyser() {
+    if (music.sourceAttached) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!music.audioCtx) music.audioCtx = new AC();
+      if (music.audioCtx.state === "suspended") music.audioCtx.resume().catch(() => {});
+      const src = music.audioCtx.createMediaElementSource(bgAudio);
+      const analyser = music.audioCtx.createAnalyser();
+      analyser.fftSize = 128;
+      src.connect(analyser);
+      analyser.connect(music.audioCtx.destination);
+      music.analyser = analyser;
+      music.freqData = new Uint8Array(analyser.frequencyBinCount);
+      music.sourceAttached = true;
+    } catch (_) {
+      // Safe fallback when opened via file:// or browser blocks MediaElementSource
+    }
+  }
+
+  function sampleAudioEnergy() {
+    let target = 0;
+    if (music.isPlaying && music.analyser && music.freqData) {
+      try {
+        music.analyser.getByteFrequencyData(music.freqData);
+        let sum = 0;
+        const bins = Math.min(20, music.freqData.length);
+        for (let i = 0; i < bins; i++) sum += music.freqData[i];
+        target = Math.min(1, sum / (bins * 165));
+      } catch (_) {}
+    } else if (music.isPlaying) {
+      target = (isChorus ? 0.55 : 0.25) + 0.18 * Math.sin(frame * 0.09);
+    }
+    audioEnergy += (target - audioEnergy) * 0.16;
+    appEl.style.setProperty("--audio-pulse", audioEnergy.toFixed(3));
+  }
 
   function playChime(freq, duration, volume) {
     if (music.userMuted) return;
@@ -429,6 +503,7 @@ const CONFIG = {
       p.then(() => {
         stopSynth();
         music.isPlaying = true;
+        setupAudioAnalyser();
         updateMusicUI();
       }).catch(() => {
         music.mp3Broken = true;
@@ -618,6 +693,7 @@ const CONFIG = {
       else if (e.key === "Backspace" || e.key === "Delete") handlePinKey("delete");
     } else if (e.key === "Escape") {
       if (lightbox.classList.contains("open")) closeLightbox();
+      else if (scratchModal.classList.contains("open")) closeScratchModal();
       else if (giftPopup.classList.contains("open")) closeGiftPopup();
     }
   });
@@ -651,10 +727,10 @@ const CONFIG = {
         if (currentScene !== "intro") return;
         introLineEl.textContent = CONFIG.introLines[step];
         introLineEl.classList.add("show");
-        spawnBurst(width / 2, height * 0.44, 14, ["#fde68a", "#ffffff", "#fda4af"]);
+        spawnBurst(width / 2, height * 0.24, 14, ["#fde68a", "#ffffff", "#fda4af"]);
         step += 1;
-        introTimer = window.setTimeout(showLine, 2150);
-      }, 280);
+        introTimer = window.setTimeout(showLine, 2200);
+      }, step === 0 ? 420 : 300);
     }
 
     showLine();
@@ -701,9 +777,30 @@ const CONFIG = {
     if (!treeDragging) return;
     treeDragging = false;
     if (dragMoved < 12 && currentScene === "tree") {
-      openEnvelopeFromTree(e.clientX, e.clientY);
+      if (!treeLit) {
+        triggerLightUpTree();
+      } else {
+        openEnvelopeFromTree(e.clientX, e.clientY);
+      }
     }
   }
+
+  function triggerLightUpTree() {
+    if (treeLit) return;
+    treeLit = true;
+    treeLightSweep = 0.01;
+    treeLightDone = false;
+    treeSpinVel = 0.065;
+    playChime(523.25, 0.5, 0.032);
+    window.setTimeout(() => playChime(659.25, 0.55, 0.032), 260);
+    window.setTimeout(() => playChime(783.99, 0.65, 0.034), 520);
+    window.setTimeout(() => playChime(1046.5, 0.85, 0.038), 860);
+  }
+
+  btnLightTree.addEventListener("click", (e) => {
+    e.stopPropagation();
+    triggerLightUpTree();
+  });
 
   treeHitarea.addEventListener("pointerup", endTreeDrag);
   treeHitarea.addEventListener("pointercancel", () => {
@@ -1253,6 +1350,12 @@ const CONFIG = {
   }
 
   // Mini Dock Navigation
+  btnScratchCard.addEventListener("click", () => openScratchModal());
+  btnOpenScratchFromHug.addEventListener("click", (e) => {
+    e.stopPropagation();
+    hugBanner.classList.remove("show");
+    openScratchModal();
+  });
   btnFirework.addEventListener("click", () => {
     playChime(880, 0.35, 0.026);
     launchHeartFirework(rand(width * 0.18, width * 0.82), rand(height * 0.16, height * 0.34));
@@ -1263,11 +1366,160 @@ const CONFIG = {
   btnRevisitTree.addEventListener("click", () => setScene("tree"));
 
   /* =====================================================================
+   * THẺ CÀO NHŨ VÀNG "VÉ ĐẶC QUYỀN NOEL" (SCRATCH CARD)
+   * ===================================================================== */
+  let scratchInitDone = false;
+  let scratchDrawing = false;
+  let scratchRevealed = false;
+  let scratchStrokes = 0;
+
+  function paintScratchFoil() {
+    const w = scratchCanvas.width;
+    const h = scratchCanvas.height;
+    scratchCtx.globalCompositeOperation = "source-over";
+    const grad = scratchCtx.createLinearGradient(0, 0, w, h);
+    grad.addColorStop(0, "#d4af37");
+    grad.addColorStop(0.28, "#f9e79f");
+    grad.addColorStop(0.5, "#b7950b");
+    grad.addColorStop(0.75, "#f7dc6f");
+    grad.addColorStop(1, "#d4ac0d");
+    scratchCtx.fillStyle = grad;
+    scratchCtx.fillRect(0, 0, w, h);
+
+    // Subtle shimmer foil bands
+    scratchCtx.save();
+    scratchCtx.globalAlpha = 0.22;
+    scratchCtx.fillStyle = "#ffffff";
+    for (let x = -h; x < w + h; x += 34) {
+      scratchCtx.beginPath();
+      scratchCtx.moveTo(x, 0);
+      scratchCtx.lineTo(x + 12, 0);
+      scratchCtx.lineTo(x + 12 + h * 0.55, h);
+      scratchCtx.lineTo(x + h * 0.55, h);
+      scratchCtx.closePath();
+      scratchCtx.fill();
+    }
+    scratchCtx.restore();
+
+    // Foil label
+    scratchCtx.save();
+    scratchCtx.fillStyle = "rgba(69, 26, 3, 0.85)";
+    scratchCtx.font = "700 15px 'Be Vietnam Pro', system-ui, sans-serif";
+    scratchCtx.textAlign = "center";
+    scratchCtx.textBaseline = "middle";
+    scratchCtx.fillText("✨ Cào nhẹ lớp nhũ vàng ✨", w / 2, h / 2 - 8);
+    scratchCtx.font = "600 11.5px 'Be Vietnam Pro', system-ui, sans-serif";
+    scratchCtx.fillText("Mở quà đặc quyền Noel", w / 2, h / 2 + 16);
+    scratchCtx.restore();
+  }
+
+  function openScratchModal() {
+    if (!scratchInitDone) {
+      scratchInitDone = true;
+      paintScratchFoil();
+    }
+    scratchModal.classList.add("open");
+    scratchModal.setAttribute("aria-hidden", "false");
+    playChime(740, 0.35, 0.028);
+  }
+
+  function closeScratchModal() {
+    scratchModal.classList.remove("open");
+    scratchModal.setAttribute("aria-hidden", "true");
+  }
+
+  function getScratchCoords(e) {
+    const rect = scratchCanvas.getBoundingClientRect();
+    return {
+      x: ((e.clientX - rect.left) / rect.width) * scratchCanvas.width,
+      y: ((e.clientY - rect.top) / rect.height) * scratchCanvas.height,
+    };
+  }
+
+  function revealScratchPrize() {
+    if (scratchRevealed) return;
+    scratchRevealed = true;
+    scratchBox.classList.add("revealed");
+    scratchStatusEl.textContent = "🎉 Đã mở khóa đặc quyền Noel dành riêng cho em!";
+    btnClaimPrize.hidden = false;
+    playChime(523.25, 0.6, 0.036);
+    window.setTimeout(() => playChime(659.25, 0.65, 0.034), 120);
+    window.setTimeout(() => playChime(783.99, 0.75, 0.034), 240);
+    window.setTimeout(() => playChime(1046.5, 0.9, 0.038), 360);
+    launchHeartFirework(width * 0.25, height * 0.2);
+    launchHeartFirework(width * 0.5, height * 0.16);
+    launchHeartFirework(width * 0.75, height * 0.22);
+  }
+
+  function checkScratchPercent() {
+    if (scratchRevealed) return;
+    try {
+      const data = scratchCtx.getImageData(0, 0, scratchCanvas.width, scratchCanvas.height).data;
+      let cleared = 0;
+      let total = 0;
+      for (let i = 3; i < data.length; i += 32) {
+        total += 1;
+        if (data[i] < 128) cleared += 1;
+      }
+      if (total > 0 && cleared / total >= 0.48) {
+        revealScratchPrize();
+      }
+    } catch (_) {}
+  }
+
+  function doScratchAt(e) {
+    if (!scratchDrawing || scratchRevealed) return;
+    const pt = getScratchCoords(e);
+    scratchCtx.globalCompositeOperation = "destination-out";
+    scratchCtx.beginPath();
+    scratchCtx.arc(pt.x, pt.y, 24, 0, Math.PI * 2);
+    scratchCtx.fill();
+
+    if (Math.random() > 0.35) {
+      spawnBurst(e.clientX, e.clientY, 2, ["#fde68a", "#f59e0b", "#fffbeb"]);
+    }
+    scratchStrokes += 1;
+    if (scratchStrokes % 6 === 0) checkScratchPercent();
+  }
+
+  scratchCanvas.addEventListener("pointerdown", (e) => {
+    e.stopPropagation();
+    scratchDrawing = true;
+    try { scratchCanvas.setPointerCapture(e.pointerId); } catch (_) {}
+    doScratchAt(e);
+  });
+  scratchCanvas.addEventListener("pointermove", doScratchAt);
+  scratchCanvas.addEventListener("pointerup", () => {
+    scratchDrawing = false;
+    checkScratchPercent();
+  });
+  scratchCanvas.addEventListener("pointercancel", () => {
+    scratchDrawing = false;
+  });
+
+  btnCloseScratch.addEventListener("click", closeScratchModal);
+  scratchBackdrop.addEventListener("click", closeScratchModal);
+  btnClaimPrize.addEventListener("click", () => {
+    playChime(987.77, 0.7, 0.036);
+    launchHeartFirework(width * 0.22, height * 0.22);
+    launchHeartFirework(width * 0.5, height * 0.17);
+    launchHeartFirework(width * 0.78, height * 0.24);
+    for (let i = 0; i < 12; i++) {
+      window.setTimeout(() => spawnFloatingHeart(rand(width * 0.15, width * 0.85), height * 0.82, rand(11, 19)), i * 50);
+    }
+    closeScratchModal();
+    showTileToast("Đã lưu đặc quyền Noel của em 🎫❤️");
+  });
+
+  /* =====================================================================
    * CANVAS: SAO, TUYẾT, CÂY THÔNG 3D, BƯỚM, ĐÈN TRỜI & PHÁO HOA TRÁI TIM
    * ===================================================================== */
   let stars = [];
   let snowflakes = [];
+  let bokehOrbs = [];
+  let fingerTrail = [];
   let sparkles = [];
+  let lastTrailTime = 0;
   let floatingHearts = [];
   let lanterns = [];
   let fireworkParticles = [];
@@ -1311,6 +1563,19 @@ const CONFIG = {
         driftFreq: rand(0.008, 0.022),
         phase: Math.random() * Math.PI * 2,
         alpha: layer < 0.45 ? rand(0.28, 0.5) : rand(0.55, 0.92),
+      });
+    }
+
+    bokehOrbs = [];
+    for (let i = 0; i < 12; i++) {
+      bokehOrbs.push({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        r: rand(10, 22),
+        speedY: rand(0.22, 0.52),
+        drift: rand(0.18, 0.48),
+        phase: Math.random() * Math.PI * 2,
+        alpha: rand(0.06, 0.14),
       });
     }
   }
@@ -1480,6 +1745,27 @@ const CONFIG = {
     }
   }
 
+  // Magic Finger Trail across all scenes
+  document.addEventListener(
+    "pointermove",
+    (e) => {
+      const now = performance.now();
+      if (now - lastTrailTime < 22) return;
+      lastTrailTime = now;
+      if (fingerTrail.length > 85) fingerTrail.shift();
+      fingerTrail.push({
+        x: e.clientX,
+        y: e.clientY,
+        vx: rand(-0.45, 0.45),
+        vy: rand(-0.85, 0.25),
+        life: 1,
+        size: rand(1.8, 3.6),
+        color: Math.random() > 0.45 ? "#fde68a" : "#fda4af",
+      });
+    },
+    { passive: true }
+  );
+
   // Gentle stardust on tap anywhere (+ heart fireworks on tapping open sky in Scene 6)
   document.addEventListener(
     "pointerdown",
@@ -1627,34 +1913,49 @@ const CONFIG = {
   }
 
   function renderTreeScene(ctx, t) {
-    treeProgress = Math.min(1, treeProgress + 0.024);
+    treeProgress = Math.min(1, treeProgress + 0.028);
     if (!treeDragging) {
       treeDragOffset += treeSpinVel;
       treeSpinVel *= 0.94;
     }
 
+    if (treeLit && treeLightSweep < 1) {
+      treeLightSweep = Math.min(1, treeLightSweep + 0.022);
+      if (treeLightSweep >= 1 && !treeLightDone) {
+        treeLightDone = true;
+        sceneTree.classList.remove("tree-unlit");
+        const topY = height * 0.16;
+        spawnBurst(width / 2, topY, 44, ["#fef08a", "#ffffff", "#6ee7b7", "#fda4af"]);
+        launchHeartFirework(width * 0.24, height * 0.2);
+        launchHeartFirework(width * 0.76, height * 0.22);
+      }
+    }
+
     const ease = 1 - Math.pow(1 - treeProgress, 3);
+    const litRatio = treeLit ? treeLightSweep : 0;
     const treeTopY = height * 0.16;
     const treeHeight = Math.min(height * 0.44, 345);
     const treeMaxRadius = Math.min(width * 0.36, 142);
     const centerX = width / 2;
     const baseY = treeTopY + treeHeight;
-    const rotAngle = t * 0.01 + treeDragOffset;
+    const rotAngle = t * (treeLit ? 0.01 : 0.004) + treeDragOffset;
 
+    const glowRadius = treeMaxRadius * (1.28 + audioEnergy * 0.34);
     const glow = ctx.createRadialGradient(
       centerX,
       treeTopY + treeHeight * 0.56,
       10,
       centerX,
       treeTopY + treeHeight * 0.56,
-      treeMaxRadius * 1.45
+      glowRadius
     );
-    glow.addColorStop(0, "rgba(52, 211, 153, 0.26)");
-    glow.addColorStop(0.55, "rgba(16, 185, 129, 0.1)");
+    const glowAlpha = (0.06 + 0.24 * litRatio) * (1 + audioEnergy * 0.45);
+    glow.addColorStop(0, `rgba(52, 211, 153, ${glowAlpha.toFixed(3)})`);
+    glow.addColorStop(0.55, `rgba(16, 185, 129, ${(glowAlpha * 0.38).toFixed(3)})`);
     glow.addColorStop(1, "rgba(16, 185, 129, 0)");
     ctx.fillStyle = glow;
     ctx.beginPath();
-    ctx.arc(centerX, treeTopY + treeHeight * 0.56, treeMaxRadius * 1.45, 0, Math.PI * 2);
+    ctx.arc(centerX, treeTopY + treeHeight * 0.56, glowRadius, 0, Math.PI * 2);
     ctx.fill();
 
     const projected = [];
@@ -1670,18 +1971,22 @@ const CONFIG = {
     }
     projected.sort((a, b) => a.depth - b.depth);
 
+    const sweepThreshold = 1 - litRatio; // bottom (h=1) lights up first -> top (h=0)
     for (let i = 0; i < projected.length; i++) {
       const { p, x, y, depth } = projected[i];
+      const isLit = treeLit && p.h >= sweepThreshold;
       const twinkle = 0.58 + 0.42 * Math.sin(t * p.speed + p.phase);
-      const alpha = (0.3 + depth * 0.7) * twinkle * ease;
-      const r = p.size * (0.72 + depth * 0.52);
+      const alpha = isLit
+        ? (0.34 + depth * 0.66) * twinkle * ease
+        : (0.14 + depth * 0.16) * ease;
+      const r = isLit ? p.size * (0.72 + depth * 0.52 + audioEnergy * 0.16) : p.size * 0.66;
 
       ctx.save();
       ctx.globalAlpha = alpha;
-      ctx.fillStyle = p.color;
-      if (p.isGarland || depth > 0.72) {
+      ctx.fillStyle = isLit ? p.color : "#475569";
+      if (isLit && (p.isGarland || depth > 0.72)) {
         ctx.shadowColor = p.color;
-        ctx.shadowBlur = p.isGarland ? 12 : 7;
+        ctx.shadowBlur = p.isGarland ? 13 : 7;
       }
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
@@ -1689,57 +1994,107 @@ const CONFIG = {
       ctx.restore();
     }
 
+    // Rising golden spiral light wave during light-up ritual
+    if (treeLit && treeLightSweep < 1) {
+      const waveY = treeTopY + sweepThreshold * treeHeight;
+      const waveR = Math.max(12, sweepThreshold * treeMaxRadius * 1.1);
+      ctx.save();
+      const wg = ctx.createRadialGradient(centerX, waveY, 2, centerX, waveY, waveR * 0.65);
+      wg.addColorStop(0, "rgba(254, 240, 138, 0.92)");
+      wg.addColorStop(1, "rgba(254, 240, 138, 0)");
+      ctx.fillStyle = wg;
+      ctx.beginPath();
+      ctx.ellipse(centerX, waveY, waveR, 18, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Upgraded 3D Gift Boxes with lid, ribbon, dual bow & soft shadow
     const boxBaseScale = Math.min(width * 0.72, 286);
     ctx.save();
-    ctx.globalAlpha = ease;
+    ctx.globalAlpha = (treeLit ? 0.35 + 0.65 * litRatio : 0.25) * ease;
     for (const g of treeGifts) {
       const gw = g.w * boxBaseScale;
       const gh = g.h * boxBaseScale;
       const gx = centerX + g.ox * boxBaseScale - gw / 2;
       const gy = baseY + g.oy * boxBaseScale - gh + 8;
 
-      ctx.fillStyle = g.box;
+      // Ground shadow
+      ctx.fillStyle = "rgba(2, 6, 23, 0.42)";
       ctx.beginPath();
-      ctx.roundRect(gx, gy, gw, gh, 4);
+      ctx.ellipse(gx + gw / 2, gy + gh + 2, gw * 0.56, 4.2, 0, 0, Math.PI * 2);
       ctx.fill();
 
+      // Box body
+      const bGrad = ctx.createLinearGradient(gx, gy, gx + gw, gy + gh);
+      bGrad.addColorStop(0, g.box);
+      bGrad.addColorStop(1, "rgba(15, 23, 42, 0.85)");
+      ctx.fillStyle = g.box;
+      ctx.beginPath();
+      ctx.roundRect(gx, gy + 3, gw, gh - 3, 4);
+      ctx.fill();
+      ctx.fillStyle = "rgba(0,0,0,0.22)";
+      ctx.beginPath();
+      ctx.roundRect(gx + gw * 0.58, gy + 3, gw * 0.42, gh - 3, [0, 4, 4, 0]);
+      ctx.fill();
+
+      // 3D overhanging lid
+      ctx.fillStyle = g.box;
+      ctx.beginPath();
+      ctx.roundRect(gx - 2, gy - 1, gw + 4, Math.max(6, gh * 0.27), 3);
+      ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,0.24)";
+      ctx.fillRect(gx - 1, gy, gw + 2, 2.5);
+
+      // Glossy ribbons
       ctx.fillStyle = g.ribbon;
-      ctx.fillRect(gx + gw * 0.43, gy, gw * 0.14, gh);
-      ctx.fillRect(gx, gy + gh * 0.36, gw, gh * 0.16);
-      ctx.fillStyle = "rgba(255,255,255,0.22)";
-      ctx.fillRect(gx + 1, gy + 1, gw - 2, gh * 0.24);
+      ctx.fillRect(gx + gw * 0.43, gy - 1, gw * 0.14, gh + 1);
+      ctx.fillRect(gx - 2, gy + gh * 0.46, gw + 4, gh * 0.15);
+
+      // Dual bow loops
+      ctx.strokeStyle = g.ribbon;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(gx + gw * 0.39, gy - 3.5, 4.5, 2.8, -0.45, 0, Math.PI * 2);
+      ctx.ellipse(gx + gw * 0.61, gy - 3.5, 4.5, 2.8, 0.45, 0, Math.PI * 2);
+      ctx.stroke();
     }
     ctx.restore();
 
     const starY = treeTopY - 8 + (1 - ease) * 36;
-    const pulse = 1 + 0.12 * Math.sin(t * 0.06);
+    const starActive = treeLit && treeLightSweep >= 0.92;
+    const pulse = (starActive ? 1.05 : 0.72) + 0.12 * Math.sin(t * 0.06) + audioEnergy * 0.22;
     ctx.save();
-    const starHalo = ctx.createRadialGradient(centerX, starY, 2, centerX, starY, 36 * pulse);
-    starHalo.addColorStop(0, "rgba(255, 251, 235, 0.95)");
-    starHalo.addColorStop(0.35, "rgba(253, 224, 71, 0.55)");
+    const starHalo = ctx.createRadialGradient(centerX, starY, 2, centerX, starY, 40 * pulse);
+    starHalo.addColorStop(0, starActive ? "rgba(255, 251, 235, 0.96)" : "rgba(226, 232, 240, 0.42)");
+    starHalo.addColorStop(0.35, starActive ? "rgba(253, 224, 71, 0.58)" : "rgba(148, 163, 184, 0.16)");
     starHalo.addColorStop(1, "rgba(253, 224, 71, 0)");
     ctx.fillStyle = starHalo;
     ctx.beginPath();
-    ctx.arc(centerX, starY, 36 * pulse, 0, Math.PI * 2);
+    ctx.arc(centerX, starY, 40 * pulse, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.strokeStyle = "rgba(254, 249, 195, 0.42)";
-    ctx.lineWidth = 1.5;
-    for (let i = 0; i < 4; i++) {
-      const a = t * 0.012 + (i * Math.PI) / 4;
-      const rayLen = (i % 2 === 0 ? 26 : 19) * pulse;
-      ctx.beginPath();
-      ctx.moveTo(centerX - Math.cos(a) * rayLen, starY - Math.sin(a) * rayLen);
-      ctx.lineTo(centerX + Math.cos(a) * rayLen, starY + Math.sin(a) * rayLen);
-      ctx.stroke();
+    if (starActive) {
+      ctx.strokeStyle = "rgba(254, 249, 195, 0.46)";
+      ctx.lineWidth = 1.5;
+      for (let i = 0; i < 4; i++) {
+        const a = t * 0.012 + (i * Math.PI) / 4;
+        const rayLen = (i % 2 === 0 ? 28 : 20) * pulse;
+        ctx.beginPath();
+        ctx.moveTo(centerX - Math.cos(a) * rayLen, starY - Math.sin(a) * rayLen);
+        ctx.lineTo(centerX + Math.cos(a) * rayLen, starY + Math.sin(a) * rayLen);
+        ctx.stroke();
+      }
     }
 
-    drawStar(ctx, centerX, starY, 14.5 * pulse, 6.2 * pulse, Math.sin(t * 0.025) * 0.08, "#fef08a");
-    drawStar(ctx, centerX, starY, 7.6 * pulse, 3.4 * pulse, Math.sin(t * 0.025) * 0.08, "#ffffff");
+    drawStar(ctx, centerX, starY, 14.5 * pulse, 6.2 * pulse, Math.sin(t * 0.025) * 0.08, starActive ? "#fef08a" : "#cbd5e1");
+    drawStar(ctx, centerX, starY, 7.6 * pulse, 3.4 * pulse, Math.sin(t * 0.025) * 0.08, starActive ? "#ffffff" : "#e2e8f0");
     ctx.restore();
 
-    for (let i = 0; i < butterflies.length; i++) {
-      drawGlowingButterfly(ctx, butterflies[i], t, 0.96, 1.0);
+    if (starActive) {
+      for (let i = 0; i < butterflies.length; i++) {
+        drawGlowingButterfly(ctx, butterflies[i], t, 0.96, 1.0);
+      }
     }
   }
 
@@ -1747,8 +2102,9 @@ const CONFIG = {
   function animate(now) {
     frame += 1;
     if (frame % 10 === 0) updateLiveLyric();
+    sampleAudioEnergy();
 
-    const targetSnowBoost = isChorus ? 1.8 : 1.0;
+    const targetSnowBoost = isChorus ? 1.85 : 1.0;
     snowBoost += (targetSnowBoost - snowBoost) * 0.03;
 
     // ----- LAYER 1: SKY CANVAS -----
@@ -1816,6 +2172,24 @@ const CONFIG = {
       skyCtx.fillStyle = `rgba(248, 250, 252, ${alpha.toFixed(3)})`;
       skyCtx.beginPath();
       skyCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      skyCtx.fill();
+    }
+
+    // Soft foreground bokeh depth-of-field snow orbs
+    for (let i = 0; i < bokehOrbs.length; i++) {
+      const o = bokehOrbs[i];
+      o.y += o.speedY * (0.85 + 0.15 * snowBoost);
+      o.x += Math.sin(frame * 0.008 + o.phase) * o.drift;
+      if (o.y > height + 30) {
+        o.y = -30;
+        o.x = Math.random() * width;
+      }
+      const bg = skyCtx.createRadialGradient(o.x, o.y, 0, o.x, o.y, o.r);
+      bg.addColorStop(0, `rgba(248, 250, 252, ${(o.alpha * (1 + audioEnergy * 0.35)).toFixed(3)})`);
+      bg.addColorStop(1, "rgba(248, 250, 252, 0)");
+      skyCtx.fillStyle = bg;
+      skyCtx.beginPath();
+      skyCtx.arc(o.x, o.y, o.r, 0, Math.PI * 2);
       skyCtx.fill();
     }
 
@@ -1888,6 +2262,27 @@ const CONFIG = {
       sceneCtx.shadowBlur = 10;
       sceneCtx.beginPath();
       sceneCtx.arc(fw.x, fw.y, fw.size * (0.4 + fw.life * 0.6), 0, Math.PI * 2);
+      sceneCtx.fill();
+      sceneCtx.restore();
+    }
+
+    // Magic finger stardust trail
+    for (let i = fingerTrail.length - 1; i >= 0; i--) {
+      const pt = fingerTrail[i];
+      pt.x += pt.vx;
+      pt.y += pt.vy;
+      pt.life -= 0.028;
+      if (pt.life <= 0) {
+        fingerTrail.splice(i, 1);
+        continue;
+      }
+      sceneCtx.save();
+      sceneCtx.globalAlpha = pt.life * 0.85;
+      sceneCtx.fillStyle = pt.color;
+      sceneCtx.shadowColor = pt.color;
+      sceneCtx.shadowBlur = 9;
+      sceneCtx.beginPath();
+      sceneCtx.arc(pt.x, pt.y, pt.size * pt.life, 0, Math.PI * 2);
       sceneCtx.fill();
       sceneCtx.restore();
     }

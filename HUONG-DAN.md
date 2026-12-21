@@ -27,6 +27,7 @@ Mở file `app.js`, tất cả nội dung đều nằm gọn ở đầu file:
 - `letterPages`: 3 trang thiệp & chữ ký cuối thư ở Chương 4.
 - `wishPresets`: 3 gợi ý điều ước nhanh ở Chương 5.
 - `sweetNotes`: 20 câu nhắn ngọt ngào khi chạm từng ô trái tim ở Chương 6.
+- `scratchPrize`: Nội dung bí mật dưới **Thẻ Cào Nhũ Vàng (`🎫`)** ở Chương 6.
 - `centerPhoto` / `galleryPhotos`: Khi muốn gắn ảnh thật vào trái tim `9×8`, bỏ ảnh vào thư mục `photos/` và điền đường dẫn tương ứng.
 
 ## Gửi link cho người yêu mở trên điện thoại

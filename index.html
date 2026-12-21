@@ -9,7 +9,7 @@
   <title>Merry Christmas ❤️ — Nơi Tình Yêu Bắt Đầu</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,500&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,500&family=Dancing+Script:wght@600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
@@ -24,6 +24,21 @@
     <div class="aurora aurora-1" aria-hidden="true"></div>
     <div class="aurora aurora-2" aria-hidden="true"></div>
     <div class="aurora aurora-3" aria-hidden="true"></div>
+
+    <!-- Luminous Winter Crescent Moon -->
+    <div class="winter-moon" aria-hidden="true">
+      <div class="moon-halo"></div>
+      <svg viewBox="0 0 80 80" class="moon-svg">
+        <defs>
+          <radialGradient id="moonGrad" cx="35%" cy="35%" r="65%">
+            <stop offset="0%" stop-color="#fffdf5" />
+            <stop offset="68%" stop-color="#fef3c7" />
+            <stop offset="100%" stop-color="#fde68a" />
+          </radialGradient>
+        </defs>
+        <path d="M52,14 A26,26 0 1,0 64,54 A21,21 0 1,1 52,14 Z" fill="url(#moonGrad)" />
+      </svg>
+    </div>
 
     <!-- Top Live Lyric Pill (synced with Bùi Anh Tuấn MP3) -->
     <div id="lyric-bar" class="lyric-bar" aria-live="polite" aria-label="Lời bài hát">
@@ -88,9 +103,16 @@
     </section>
 
     <!-- CHAPTER 3: Interactive 3D Particle Christmas Tree & 3 Secret Gifts -->
-    <section id="scene-tree" class="scene" aria-label="Chương 3: Cây thông Noel 3D">
+    <section id="scene-tree" class="scene tree-unlit" aria-label="Chương 3: Cây thông Noel 3D">
       <p class="tree-hint-top" id="tree-hint-top">Vuốt ngang xoay cây 3D · Chạm hộp quà bên dưới ✨</p>
       <button type="button" id="tree-hitarea" class="tree-hitarea" aria-label="Vuốt để xoay hoặc chạm vào cây thông để mở phong thư"></button>
+
+      <!-- Light-Up Ritual CTA (shown initially when tree is unlit) -->
+      <div class="light-tree-wrap" id="light-tree-wrap">
+        <button type="button" id="btn-light-tree" class="btn-light-tree">
+          <span>✨ Chạm để thắp sáng đêm Noel</span>
+        </button>
+      </div>
 
       <!-- 3 interactive glowing gift boxes -->
       <div class="gift-tray" id="gift-tray" role="group" aria-label="Ba hộp quà bí mật">
@@ -133,16 +155,24 @@
     <section id="scene-letter" class="scene" aria-label="Chương 4: Phong thư và thiệp lời chúc">
       <div class="letter-backdrop" id="letter-backdrop"></div>
 
-      <!-- Stage A: 3D Wax-Seal Envelope -->
+      <!-- Stage A: Royal 3D Wax-Seal Envelope -->
       <div class="envelope-stage" id="envelope-stage">
         <div class="envelope-wrap" id="envelope-wrap">
+          <div class="envelope-light-spill" aria-hidden="true"></div>
           <div class="envelope-back"></div>
           <div class="envelope-sheet">
             <span class="sheet-line"></span>
             <span class="sheet-line short"></span>
             <span class="sheet-heart">♥</span>
           </div>
-          <div class="envelope-front"></div>
+          <div class="envelope-front">
+            <div class="envelope-trim" aria-hidden="true"></div>
+            <div class="envelope-stamp" aria-hidden="true">
+              <span>🎄</span>
+              <small>25/12</small>
+            </div>
+            <p class="envelope-to">Gửi Em Yêu · Từ 05/10</p>
+          </div>
           <div class="envelope-flap" id="envelope-flap"></div>
           <button type="button" id="wax-seal-btn" class="wax-seal-btn" aria-label="Chạm vào dấu sáp để mở phong thư">
             <span class="seal-heart" aria-hidden="true">♥</span>
@@ -237,14 +267,42 @@
       </div>
 
       <div class="hug-banner" id="hug-banner" aria-live="polite">
-        <span>Gửi em một cái ôm thật chặt giữa mùa đông này 🤍</span>
+        <p>Gửi em một cái ôm thật chặt giữa mùa đông này 🤍</p>
+        <button type="button" id="btn-open-scratch-from-hug" class="btn-hug-ticket">Mở Vé Đặc Quyền Noel 🎫</button>
       </div>
     </section>
+
+    <!-- Golden Scratch Card Modal (Vé Đặc Quyền Noel) -->
+    <div id="scratch-modal" class="scratch-modal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="scratch-title">
+      <div class="scratch-backdrop" id="scratch-backdrop"></div>
+      <div class="scratch-card" id="scratch-card">
+        <button type="button" id="btn-close-scratch" class="scratch-close" aria-label="Đóng vé đặc quyền">×</button>
+        <div class="scratch-eyebrow">✦ VÉ ĐẶC QUYỀN NOEL ✦</div>
+        <h3 id="scratch-title" class="scratch-title">Phần Quà Bí Mật Của Em</h3>
+        <div class="scratch-box" id="scratch-box">
+          <div class="scratch-prize" id="scratch-prize">
+            <span class="prize-badge" id="prize-badge">05/10 — 01/05</span>
+            <p class="prize-title" id="prize-title"></p>
+            <p class="prize-sub" id="prize-sub"></p>
+          </div>
+          <canvas id="scratch-canvas" width="280" height="156" aria-label="Cào lớp nhũ vàng để mở quà"></canvas>
+        </div>
+        <p class="scratch-status" id="scratch-status">Dùng ngón tay cào nhẹ lớp nhũ vàng nhé ✨</p>
+        <button type="button" id="btn-claim-prize" class="btn-claim-prize" hidden>Nhận quà &amp; Bắn pháo hoa 🎆</button>
+      </div>
+    </div>
 
     <!-- Optional Photo Lightbox (activates when real photos are configured) -->
     <div id="photo-lightbox" class="lightbox" aria-hidden="true" role="dialog" aria-label="Xem ảnh phóng to">
       <button type="button" id="lightbox-close" class="lightbox-close" aria-label="Đóng ảnh">×</button>
       <img id="lightbox-img" src="" alt="Kỷ niệm của chúng ta" />
+    </div>
+
+    <!-- Soft distant evergreen silhouette behind snow hill -->
+    <div class="forest-silhouette" aria-hidden="true">
+      <svg class="forest-svg" viewBox="0 0 430 96" preserveAspectRatio="none">
+        <path d="M0,96 L0,76 L14,48 L26,70 L38,34 L52,68 L68,52 L82,78 L98,42 L114,72 L130,54 L148,80 L170,58 L188,82 L212,48 L230,76 L252,56 L270,80 L292,38 L310,70 L328,50 L346,78 L366,44 L384,72 L404,40 L422,72 L430,62 L430,96 Z" fill="#0d1e3a" opacity="0.62" />
+      </svg>
     </div>
 
     <!-- Persistent Luminous Snow Hill at bottom -->
@@ -278,6 +336,7 @@
 
     <!-- Bottom-right Mini Dock in Chapter 6 -->
     <div class="scene-actions" id="scene-actions" aria-hidden="true">
+      <button type="button" id="btn-scratch-card" class="mini-action-btn" title="Vé đặc quyền Noel" aria-label="Mở vé đặc quyền Noel">🎫</button>
       <button type="button" id="btn-firework" class="mini-action-btn" title="Bắn pháo hoa trái tim" aria-label="Bắn pháo hoa trái tim">🎆</button>
       <button type="button" id="btn-reopen-lantern" class="mini-action-btn" title="Thả đèn ước nguyện" aria-label="Thả đèn ước nguyện">🏮</button>
       <button type="button" id="btn-reopen-letter" class="mini-action-btn" title="Mở lại phong thư" aria-label="Mở lại phong thư">💌</button>
