@@ -4,7 +4,7 @@
 const CONFIG = {
   // Mật khẩu 4 số để mở khóa (sinh nhật em: 01/05)
   passcode: "0105",
-  pinHint: "Ngày sinh nhật của em — 01/05 🎂💕",
+  pinHint: "Là ngày mà đôi ta chào đời 🎂✨",
 
   // Dòng chữ hiển thị ở trung tâm trái tim (sinh nhật) & dấu sáp phong bì (ngày đầu làm quen)
   centerLabel: "01 · 05",
@@ -97,7 +97,7 @@ const CONFIG = {
     "Hẹn nhau thêm thật nhiều mùa Noel nữa nhé 🎄",
     "Bên em là nơi anh thấy bình yên nhất 🌙",
     "Chúc em luôn vui vẻ và được yêu thương ❤️",
-    "01/05 — ngày em đến với thế giới này 🎂✨",
+    "01/05 — ngày đôi ta cùng chào đời 🎂✨",
     "Anh thích cách em luôn ở cạnh anh 💫",
     "Em ơi, hôm nay em dễ thương lắm đó 🥰",
     "Ước gì lúc này được nắm tay em 🤍",
