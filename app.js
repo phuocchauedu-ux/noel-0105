@@ -295,6 +295,7 @@ const CONFIG = {
   let audioEnergy = 0;
   let treeLit = false;
   let treeLightSweep = 0;
+  let treeLightStartMs = 0;
   let treeLightDone = false;
 
   /* =====================================================================
@@ -322,6 +323,7 @@ const CONFIG = {
       treeBursting = false;
       treeSpinVel = treeLit ? 0.02 : 0;
       sceneTree.classList.toggle("tree-unlit", !treeLit);
+      if (treeLit) sceneTree.classList.remove("tree-lighting");
     } else if (name === "letter") {
       resetEnvelopeAndLetter();
     } else if (name === "lantern") {
@@ -789,8 +791,10 @@ const CONFIG = {
     if (treeLit) return;
     treeLit = true;
     treeLightSweep = 0.01;
+    treeLightStartMs = performance.now();
     treeLightDone = false;
     treeSpinVel = 0.065;
+    sceneTree.classList.add("tree-lighting");
     playChime(523.25, 0.5, 0.032);
     window.setTimeout(() => playChime(659.25, 0.55, 0.032), 260);
     window.setTimeout(() => playChime(783.99, 0.65, 0.034), 520);
@@ -1920,10 +1924,11 @@ const CONFIG = {
     }
 
     if (treeLit && treeLightSweep < 1) {
-      treeLightSweep = Math.min(1, treeLightSweep + 0.022);
+      const elapsed = performance.now() - treeLightStartMs;
+      treeLightSweep = Math.min(1, Math.max(0.01, elapsed / 1350));
       if (treeLightSweep >= 1 && !treeLightDone) {
         treeLightDone = true;
-        sceneTree.classList.remove("tree-unlit");
+        sceneTree.classList.remove("tree-unlit", "tree-lighting");
         const topY = height * 0.16;
         spawnBurst(width / 2, topY, 44, ["#fef08a", "#ffffff", "#6ee7b7", "#fda4af"]);
         launchHeartFirework(width * 0.24, height * 0.2);
@@ -1994,18 +1999,30 @@ const CONFIG = {
       ctx.restore();
     }
 
-    // Rising golden spiral light wave during light-up ritual
+    // Soft rising golden light aura + spiral sparks during light-up ritual (no hard clipped edge)
     if (treeLit && treeLightSweep < 1) {
       const waveY = treeTopY + sweepThreshold * treeHeight;
-      const waveR = Math.max(12, sweepThreshold * treeMaxRadius * 1.1);
+      const waveR = Math.max(22, sweepThreshold * treeMaxRadius * 0.95);
       ctx.save();
-      const wg = ctx.createRadialGradient(centerX, waveY, 2, centerX, waveY, waveR * 0.65);
-      wg.addColorStop(0, "rgba(254, 240, 138, 0.92)");
+      const wg = ctx.createRadialGradient(centerX, waveY, 2, centerX, waveY, waveR);
+      wg.addColorStop(0, "rgba(254, 240, 138, 0.52)");
+      wg.addColorStop(0.45, "rgba(253, 224, 71, 0.18)");
       wg.addColorStop(1, "rgba(254, 240, 138, 0)");
       ctx.fillStyle = wg;
       ctx.beginPath();
-      ctx.ellipse(centerX, waveY, waveR, 18, 0, 0, Math.PI * 2);
+      ctx.arc(centerX, waveY, waveR, 0, Math.PI * 2);
       ctx.fill();
+
+      for (let i = 0; i < 6; i++) {
+        const sa = t * 0.12 + (i * Math.PI) / 3;
+        const sx = centerX + Math.cos(sa) * waveR * 0.7;
+        const sy = waveY + Math.sin(sa) * 10;
+        ctx.fillStyle = i % 2 === 0 ? "#fef08a" : "#ffffff";
+        ctx.globalAlpha = 0.85;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
     }
 
